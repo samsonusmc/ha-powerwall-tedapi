@@ -2,12 +2,19 @@
 follower Powerwall 3 over the Wi-Fi fallback only; a repair says so."""
 from __future__ import annotations
 
+from datetime import timedelta
+import json
+from pathlib import Path
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.tesla_tedapi.const import DOMAIN
+from custom_components.tesla_tedapi.const import CONF_HIDE_FOLLOWER_ISSUE, DOMAIN, FOLLOWER_HIDDEN_SNOOZE_DAYS
 from custom_components.tesla_tedapi.coordinator import (
     FOLLOWER_MISSING_POLLS,
     _battery_units,
@@ -246,6 +253,8 @@ async def test_hidden_follower_raises_a_repair_then_clears(hass: HomeAssistant, 
     await _poll(hass, entry, 2)
     issue = _issue(hass, entry)
     assert issue is not None and issue.translation_key == "powerwall_follower_hidden"
+    assert issue.is_fixable and issue.is_persistent
+    assert issue.data == {"entry_id": entry.entry_id}
     assert issue.translation_placeholders["count"] == "1"
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
     assert diagnostics["data"]["missing_powerwalls"] == 1  # a count, not the serial
@@ -271,7 +280,10 @@ async def test_follower_repair_on_the_wifi_password_connection(hass: HomeAssista
     entry = await _setup(hass, WIFI)
     await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
     assert _issue(hass, entry).translation_key == "powerwall_follower_missing"
+    # Unload leaves it, so an Ignore survives a reload. Removing the entry deletes it.
     await hass.config_entries.async_unload(entry.entry_id)
+    assert _issue(hass, entry) is not None
+    await hass.config_entries.async_remove(entry.entry_id)
     assert _issue(hass, entry) is None
 
 
@@ -310,6 +322,202 @@ async def test_failed_vitals_read_is_not_a_missing_follower(hass: HomeAssistant,
         await _poll(hass, entry, FOLLOWER_MISSING_POLLS + 1)
         assert entry.runtime_data.coordinator.data["missing_powerwalls"] is None
     assert _issue(hass, entry) is None
+
+
+async def test_failed_vitals_read_does_not_clear_an_ignored_repair(hass: HomeAssistant, fake_powerwall) -> None:
+    """A vitals read that fails says nothing about the followers. Deleting the
+    repair there used to raise it again, with a new created time, so Ignore
+    did not stick."""
+    FakePowerwall.battery_blocks = BLOCKS
+    entry = await _setup(hass, V1R)
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
+    issue = _issue(hass, entry)
+    created = issue.created
+    ir.async_ignore_issue(hass, DOMAIN, issue.issue_id, True)
+    with patch.object(FakePowerwall, "vitals", side_effect=ConnectionError("gateway hiccup")):
+        await _refresh(hass, entry)
+    kept = _issue(hass, entry)
+    assert kept is not None and kept.created == created and kept.dismissed_version is not None
+    await _poll(hass, entry, 2)
+    again = _issue(hass, entry)
+    assert again is not None and again.created == created and again.dismissed_version is not None
+
+
+async def test_ignore_survives_reload(hass: HomeAssistant, fake_powerwall) -> None:
+    FakePowerwall.battery_blocks = BLOCKS
+    entry = await _setup(hass, V1R)
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
+    issue = _issue(hass, entry)
+    created = issue.created
+    ir.async_ignore_issue(hass, DOMAIN, issue.issue_id, True)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    kept = _issue(hass, entry)
+    assert kept is not None and kept.created == created and kept.dismissed_version is not None
+    assert kept.translation_key == "powerwall_follower_hidden"
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
+    again = _issue(hass, entry)
+    assert again is not None and again.created == created and again.dismissed_version is not None
+
+
+async def test_changing_the_text_keeps_an_ignore(hass: HomeAssistant, fake_powerwall) -> None:
+    """A Wi-Fi fallback set later changes which explanation is shown, in place."""
+    FakePowerwall.battery_blocks = BLOCKS
+    entry = await _setup(hass, V1R)
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
+    issue = _issue(hass, entry)
+    created = issue.created
+    ir.async_ignore_issue(hass, DOMAIN, issue.issue_id, True)
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "wifi_host": "192.168.91.1"})
+    await hass.async_block_till_done()
+    kept = _issue(hass, entry)
+    assert kept is not None and kept.created == created and kept.dismissed_version is not None
+    assert kept.translation_key == "powerwall_follower_wifi"
+    assert kept.translation_placeholders["wifi_host"] == "192.168.91.1"
+
+
+def test_repair_flow_keeps_the_explanation() -> None:
+    strings = json.loads(Path("custom_components/tesla_tedapi/strings.json").read_text(encoding="utf-8"))
+    for key in ("powerwall_follower_hidden", "powerwall_follower_wifi",
+                "powerwall_follower_hotspot", "powerwall_follower_missing"):
+        issue = strings["issues"][key]
+        step = issue["fix_flow"]["step"]["init"]
+        assert issue["description"] in step["description"]
+        assert step["menu_options"] == {"snooze": "Hide for 90 days", "never": "Never show again"}
+    assert "hide_follower_issue" in strings["options"]["step"]["settings"]["sections"]["alerts"]["data"]
+
+
+async def _repair_flow(hass: HomeAssistant, entry):
+    from custom_components.tesla_tedapi.repairs import async_create_fix_flow  # noqa: PLC0415
+
+    issue = _issue(hass, entry)
+    flow = await async_create_fix_flow(hass, issue.issue_id, issue.data)
+    flow.hass, flow.handler, flow.flow_id = hass, DOMAIN, "flow1"
+    return flow
+
+
+async def test_repair_flow_snoozes_for_90_days_then_returns(hass: HomeAssistant, fake_powerwall) -> None:
+    FakePowerwall.battery_blocks = BLOCKS
+    entry = await _setup(hass, V1R)
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
+    flow = await _repair_flow(hass, entry)
+    result = await flow.async_step_init()
+    assert result["type"] is FlowResultType.MENU
+    assert result["menu_options"] == ["snooze", "never"]
+    assert result["description_placeholders"]["count"] == "1"
+    result = await flow.async_step_snooze(None)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert _issue(hass, entry) is None
+    coordinator = entry.runtime_data.coordinator
+    remaining = coordinator._follower_hidden_until - dt_util.utcnow()
+    assert timedelta(days=FOLLOWER_HIDDEN_SNOOZE_DAYS - 1) < remaining <= timedelta(days=FOLLOWER_HIDDEN_SNOOZE_DAYS)
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
+    assert _issue(hass, entry) is None
+    # A vitals read that fails while the repair is snoozed still leaves it hidden.
+    with patch.object(FakePowerwall, "vitals", side_effect=ConnectionError("gateway hiccup")):
+        await _refresh(hass, entry)
+    assert _issue(hass, entry) is None
+    # Once the snooze has run out, the next poll raises it again. The polls
+    # while it was hidden still count.
+    coordinator._follower_hidden_until = dt_util.utcnow() - timedelta(seconds=1)
+    await _refresh(hass, entry)
+    issue = _issue(hass, entry)
+    assert issue is not None and issue.translation_key == "powerwall_follower_hidden"
+    assert coordinator._follower_hidden_until is None
+    # A snooze is kept across a reload, and the repair stays down.
+    ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
+    coordinator._write_issues.discard(f"powerwall_follower_hidden_{entry.entry_id}")
+    await coordinator.async_snooze_follower_issue()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.coordinator._follower_hidden_until is not None
+    assert _issue(hass, entry) is None
+    await _poll(hass, entry, 2)
+    assert _issue(hass, entry) is None
+
+
+async def test_repair_flow_never_sets_the_option(hass: HomeAssistant, fake_powerwall) -> None:
+    FakePowerwall.battery_blocks = BLOCKS
+    entry = await _setup(hass, V1R)
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
+    coordinator = entry.runtime_data.coordinator
+    flow = await _repair_flow(hass, entry)
+    with patch.object(hass.config_entries, "async_reload") as reload:
+        result = await flow.async_step_never(None)
+        await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    reload.assert_not_called()
+    assert entry.options[CONF_HIDE_FOLLOWER_ISSUE] is True
+    assert entry.runtime_data.coordinator is coordinator
+    assert _issue(hass, entry) is None
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS + 2)
+    assert _issue(hass, entry) is None
+    # Turning the option off brings the repair back. The polls while it was
+    # hidden still count, so the next one raises it.
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_HIDE_FOLLOWER_ISSUE: False})
+    await hass.async_block_till_done()
+    await _refresh(hass, entry)
+    assert _issue(hass, entry) is not None
+
+
+async def test_settings_option_hides_the_repair(hass: HomeAssistant, fake_powerwall) -> None:
+    FakePowerwall.battery_blocks = BLOCKS
+    entry = await _setup(hass, V1R)
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
+    assert _issue(hass, entry) is not None and not entry.options.get(CONF_HIDE_FOLLOWER_ISSUE)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
+    alerts = result["data_schema"].schema["alerts"].schema.schema
+    assert CONF_HIDE_FOLLOWER_ISSUE in {str(key) for key in alerts}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {
+        "general": {},
+        "alerts": {CONF_HIDE_FOLLOWER_ISSUE: True},
+        "dispatch": {},
+        "advanced_no_cloud": {},
+    })
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_HIDE_FOLLOWER_ISSUE] is True
+    assert _issue(hass, entry) is None
+    await _poll(hass, entry, FOLLOWER_MISSING_POLLS)
+    assert _issue(hass, entry) is None
+
+
+async def test_snooze_stored_for_an_unloaded_entry(hass: HomeAssistant) -> None:
+    from custom_components.tesla_tedapi.repairs import (  # noqa: PLC0415
+        FollowerHiddenRepairFlow,
+        async_create_fix_flow,
+    )
+
+    entry = MockConfigEntry(domain=DOMAIN, data=V1R, title="Powerwall")
+    entry.add_to_hass(hass)
+    flow = await async_create_fix_flow(hass, f"powerwall_follower_hidden_{entry.entry_id}", None)
+    assert isinstance(flow, FollowerHiddenRepairFlow)
+    flow.hass = hass
+    result = await flow.async_step_snooze(None)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    stored = await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_load()
+    until = dt_util.parse_datetime(stored["follower_hidden_until"])
+    assert until is not None and until - dt_util.utcnow() > timedelta(days=FOLLOWER_HIDDEN_SNOOZE_DAYS - 1)
+    result = await flow.async_step_init()
+    assert result["type"] is FlowResultType.MENU
+    missing = FollowerHiddenRepairFlow("gone")
+    missing.hass = hass
+    for step in (missing.async_step_init, missing.async_step_snooze, missing.async_step_never):
+        result = await step()
+        assert result["type"] is FlowResultType.ABORT and result["reason"] == "entry_gone"
+
+
+async def test_never_for_an_unloaded_entry(hass: HomeAssistant) -> None:
+    from custom_components.tesla_tedapi.repairs import FollowerHiddenRepairFlow  # noqa: PLC0415
+
+    entry = MockConfigEntry(domain=DOMAIN, data=V1R, title="Powerwall")
+    entry.add_to_hass(hass)
+    flow = FollowerHiddenRepairFlow(entry.entry_id)
+    flow.hass = hass
+    result = await flow.async_step_never(None)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_HIDE_FOLLOWER_ISSUE] is True
 
 
 # ---- 2.8.2: an unreachable Wi-Fi fallback address ----

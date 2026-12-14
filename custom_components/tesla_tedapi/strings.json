@@ -318,11 +318,13 @@
             "name": "Alerts",
             "data": {
               "status_alert_events": "Alert events for status alerts too",
-              "problem_minutes": "Problem delay"
+              "problem_minutes": "Problem delay",
+              "hide_follower_issue": "Don't warn when a follower Powerwall 3 is missing"
             },
             "data_description": {
               "status_alert_events": "Status alerts such as \"Export limited\" describe normal operation and some come and go every few minutes; by default only notices, warnings and faults create Alert events.",
-              "problem_minutes": "How long a warning or fault must last before the Problem sensor turns on and a repair is raised."
+              "problem_minutes": "How long a warning or fault must last before the Problem sensor turns on and a repair is raised.",
+              "hide_follower_issue": "Stops the repair that a follower Powerwall 3 is missing from the readings. Turn this on when Home Assistant can't reach the Powerwall's own Wi-Fi, so that notice isn't raised. Off: the repair is shown as before."
             }
           },
           "dispatch": {
@@ -1660,11 +1662,41 @@
     },
     "powerwall_follower_hidden": {
       "title": "A Powerwall 3 is missing from the readings",
-      "description": "{count} Powerwall 3 unit(s) on this gateway don't appear in the readings. On the signed connection, follower Powerwalls can't be reached over the home network: they are read over the Powerwall's own Wi-Fi only.\n\nIf Home Assistant can reach that Wi-Fi, set **Wi-Fi fallback address** to `192.168.91.1` (integration menu → **Reconfigure**). Power, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent. This clears by itself once they appear."
+      "description": "{count} Powerwall 3 unit(s) on this gateway don't appear in the readings. On the signed connection, follower Powerwalls can't be reached over the home network: they are read over the Powerwall's own Wi-Fi only.\n\nIf Home Assistant can reach that Wi-Fi, set **Wi-Fi fallback address** to `192.168.91.1` (integration menu → **Reconfigure**). Power, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent. This clears by itself once they appear.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "A Powerwall 3 is missing from the readings",
+            "description": "{count} Powerwall 3 unit(s) on this gateway don't appear in the readings. On the signed connection, follower Powerwalls can't be reached over the home network: they are read over the Powerwall's own Wi-Fi only.\n\nIf Home Assistant can reach that Wi-Fi, set **Wi-Fi fallback address** to `192.168.91.1` (integration menu → **Reconfigure**). Power, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent. This clears by itself once they appear.\n\nHide this notice for 90 days, or stop showing it. You can show it again under **Configure → Settings → Alerts**.",
+            "menu_options": {
+              "snooze": "Hide for 90 days",
+              "never": "Never show again"
+            }
+          }
+        },
+        "abort": {
+          "entry_gone": "The Powerwall entry was removed."
+        }
+      }
     },
     "powerwall_follower_wifi": {
       "title": "A Powerwall 3 is missing from the readings",
-      "description": "{count} Powerwall 3 unit(s) on this gateway don't appear in the readings, although the Wi-Fi fallback (`{wifi_host}`) is set. On the signed connection follower Powerwalls are read over that Wi-Fi only: check that Home Assistant can still reach it.\n\nPower, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent. This clears by itself once they appear."
+      "description": "{count} Powerwall 3 unit(s) on this gateway don't appear in the readings, although the Wi-Fi fallback (`{wifi_host}`) is set. On the signed connection follower Powerwalls are read over that Wi-Fi only: check that Home Assistant can still reach it.\n\nPower, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent. This clears by itself once they appear.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "A Powerwall 3 is missing from the readings",
+            "description": "{count} Powerwall 3 unit(s) on this gateway don't appear in the readings, although the Wi-Fi fallback (`{wifi_host}`) is set. On the signed connection follower Powerwalls are read over that Wi-Fi only: check that Home Assistant can still reach it.\n\nPower, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent. This clears by itself once they appear.\n\nHide this notice for 90 days, or stop showing it. You can show it again under **Configure → Settings → Alerts**.",
+            "menu_options": {
+              "snooze": "Hide for 90 days",
+              "never": "Never show again"
+            }
+          }
+        },
+        "abort": {
+          "entry_gone": "The Powerwall entry was removed."
+        }
+      }
     },
     "wifi_fallback_unreachable": {
       "title": "The Wi-Fi fallback address can't be reached",
@@ -1672,11 +1704,41 @@
     },
     "powerwall_follower_hotspot": {
       "title": "A Powerwall 3 is missing from the readings",
-      "description": "{count} Powerwall 3 unit(s) on this gateway don't appear in the readings. The signed connection uses the Powerwall's own Wi-Fi (`{wifi_host}`), and follower Powerwalls are read over that Wi-Fi: check that Home Assistant still reaches it reliably.\n\nPower, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent. This clears by itself once they appear."
+      "description": "{count} Powerwall 3 unit(s) on this gateway don't appear in the readings. The signed connection uses the Powerwall's own Wi-Fi (`{wifi_host}`), and follower Powerwalls are read over that Wi-Fi: check that Home Assistant still reaches it reliably.\n\nPower, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent. This clears by itself once they appear.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "A Powerwall 3 is missing from the readings",
+            "description": "{count} Powerwall 3 unit(s) on this gateway don't appear in the readings. The signed connection uses the Powerwall's own Wi-Fi (`{wifi_host}`), and follower Powerwalls are read over that Wi-Fi: check that Home Assistant still reaches it reliably.\n\nPower, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent. This clears by itself once they appear.\n\nHide this notice for 90 days, or stop showing it. You can show it again under **Configure → Settings → Alerts**.",
+            "menu_options": {
+              "snooze": "Hide for 90 days",
+              "never": "Never show again"
+            }
+          }
+        },
+        "abort": {
+          "entry_gone": "The Powerwall entry was removed."
+        }
+      }
     },
     "powerwall_follower_missing": {
       "title": "A Powerwall 3 is missing from the readings",
-      "description": "{count} Powerwall 3 unit(s) in the gateway's configuration don't appear in the readings. Power, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent.\n\nThis clears by itself once they appear. If it lasts, download the diagnostics and open an issue."
+      "description": "{count} Powerwall 3 unit(s) in the gateway's configuration don't appear in the readings. Power, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent.\n\nThis clears by itself once they appear. If it lasts, download the diagnostics and open an issue.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "A Powerwall 3 is missing from the readings",
+            "description": "{count} Powerwall 3 unit(s) in the gateway's configuration don't appear in the readings. Power, energy and capacity totals already include every Powerwall; only the missing units' battery packs, temperatures and fans are absent.\n\nThis clears by itself once they appear. If it lasts, download the diagnostics and open an issue.\n\nHide this notice for 90 days, or stop showing it. You can show it again under **Configure → Settings → Alerts**.",
+            "menu_options": {
+              "snooze": "Hide for 90 days",
+              "never": "Never show again"
+            }
+          }
+        },
+        "abort": {
+          "entry_gone": "The Powerwall entry was removed."
+        }
+      }
     },
     "mqtt_unavailable": {
       "title": "MQTT publishing can't start",

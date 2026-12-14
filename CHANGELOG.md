@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Missing follower Powerwall 3:** the repair can be hidden for 90 days, or turned off for good (**Configure → Settings → Alerts**, *Don't warn when a follower Powerwall 3 is missing*, off by default). Ignoring it in Home Assistant now stays ignored across a reload or restart, until the followers actually show up in the readings. A reading that can't tell (the vitals read failed) no longer deletes the repair and raises it again.
+
 ## 2.11.0
 
 - **aiopytedapi 0.4.3** (was 0.3.2): the Tesla cloud's history reads, their energy totals and the cloud relay it brings are what this release's cloud features use. Home Assistant installs it at the restart after the update.

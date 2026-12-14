@@ -318,11 +318,13 @@
             "name": "Alertas",
             "data": {
               "status_alert_events": "Eventos de alerta también para alertas de estado",
-              "problem_minutes": "Retardo de problema"
+              "problem_minutes": "Retardo de problema",
+              "hide_follower_issue": "No avisar cuando falta una Powerwall 3 secundaria"
             },
             "data_description": {
               "status_alert_events": "Las alertas de estado como \"Export limited\" describen el funcionamiento normal y algunas van y vienen cada pocos minutos; por defecto solo los avisos, advertencias y fallos crean eventos de alerta.",
-              "problem_minutes": "Cuánto debe durar una advertencia o un fallo antes de que el sensor de problema se active y se cree una reparación."
+              "problem_minutes": "Cuánto debe durar una advertencia o un fallo antes de que el sensor de problema se active y se cree una reparación.",
+              "hide_follower_issue": "Detiene la reparación de que falta una Powerwall 3 secundaria en las lecturas. Actívalo cuando Home Assistant no pueda alcanzar el Wi-Fi propio de la Powerwall, para que ese aviso no aparezca. Desactivado: la reparación se muestra como hasta ahora."
             }
           },
           "dispatch": {
@@ -1660,11 +1662,41 @@
     },
     "powerwall_follower_hidden": {
       "title": "Falta un Powerwall 3 en las lecturas",
-      "description": "{count} Powerwall 3 de este gateway no aparecen en las lecturas. Con la conexión firmada, los Powerwall seguidores no son accesibles por la red de casa: solo se leen por la Wi-Fi propia del Powerwall.\n\nSi Home Assistant llega a esa Wi-Fi, pon **Dirección Wi-Fi de respaldo** en `192.168.91.1` (menú de la integración → **Reconfigurar**). Los totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan. Desaparece solo cuando aparecen."
+      "description": "{count} Powerwall 3 de este gateway no aparecen en las lecturas. Con la conexión firmada, los Powerwall seguidores no son accesibles por la red de casa: solo se leen por la Wi-Fi propia del Powerwall.\n\nSi Home Assistant llega a esa Wi-Fi, pon **Dirección Wi-Fi de respaldo** en `192.168.91.1` (menú de la integración → **Reconfigurar**). Los totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan. Desaparece solo cuando aparecen.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Falta un Powerwall 3 en las lecturas",
+            "description": "{count} Powerwall 3 de este gateway no aparecen en las lecturas. Con la conexión firmada, los Powerwall seguidores no son accesibles por la red de casa: solo se leen por la Wi-Fi propia del Powerwall.\n\nSi Home Assistant llega a esa Wi-Fi, pon **Dirección Wi-Fi de respaldo** en `192.168.91.1` (menú de la integración → **Reconfigurar**). Los totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan. Desaparece solo cuando aparecen.\n\nOculta este aviso durante 90 días, o deja de mostrarlo. Puedes volver a mostrarlo en **Configurar → Ajustes → Alertas**.",
+            "menu_options": {
+              "snooze": "Ocultar durante 90 días",
+              "never": "No volver a mostrar"
+            }
+          }
+        },
+        "abort": {
+          "entry_gone": "Se eliminó la entrada de la Powerwall."
+        }
+      }
     },
     "powerwall_follower_wifi": {
       "title": "Falta un Powerwall 3 en las lecturas",
-      "description": "{count} Powerwall 3 de este gateway no aparecen en las lecturas, aunque la Wi-Fi de respaldo (`{wifi_host}`) está configurada. Con la conexión firmada los Powerwall seguidores solo se leen por esa Wi-Fi: comprueba que Home Assistant todavía llega a ella.\n\nLos totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan. Desaparece solo cuando aparecen."
+      "description": "{count} Powerwall 3 de este gateway no aparecen en las lecturas, aunque la Wi-Fi de respaldo (`{wifi_host}`) está configurada. Con la conexión firmada los Powerwall seguidores solo se leen por esa Wi-Fi: comprueba que Home Assistant todavía llega a ella.\n\nLos totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan. Desaparece solo cuando aparecen.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Falta un Powerwall 3 en las lecturas",
+            "description": "{count} Powerwall 3 de este gateway no aparecen en las lecturas, aunque la Wi-Fi de respaldo (`{wifi_host}`) está configurada. Con la conexión firmada los Powerwall seguidores solo se leen por esa Wi-Fi: comprueba que Home Assistant todavía llega a ella.\n\nLos totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan. Desaparece solo cuando aparecen.\n\nOculta este aviso durante 90 días, o deja de mostrarlo. Puedes volver a mostrarlo en **Configurar → Ajustes → Alertas**.",
+            "menu_options": {
+              "snooze": "Ocultar durante 90 días",
+              "never": "No volver a mostrar"
+            }
+          }
+        },
+        "abort": {
+          "entry_gone": "Se eliminó la entrada de la Powerwall."
+        }
+      }
     },
     "wifi_fallback_unreachable": {
       "title": "No se puede alcanzar la dirección Wi-Fi de respaldo",
@@ -1672,11 +1704,41 @@
     },
     "powerwall_follower_hotspot": {
       "title": "Falta un Powerwall 3 en las lecturas",
-      "description": "{count} Powerwall 3 de este gateway no aparecen en las lecturas. La conexión firmada usa la Wi-Fi propia del Powerwall (`{wifi_host}`) y los Powerwall seguidores se leen por esa Wi-Fi: comprueba que Home Assistant llega a ella de forma fiable.\n\nLos totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan. Desaparece solo cuando aparecen."
+      "description": "{count} Powerwall 3 de este gateway no aparecen en las lecturas. La conexión firmada usa la Wi-Fi propia del Powerwall (`{wifi_host}`) y los Powerwall seguidores se leen por esa Wi-Fi: comprueba que Home Assistant llega a ella de forma fiable.\n\nLos totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan. Desaparece solo cuando aparecen.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Falta un Powerwall 3 en las lecturas",
+            "description": "{count} Powerwall 3 de este gateway no aparecen en las lecturas. La conexión firmada usa la Wi-Fi propia del Powerwall (`{wifi_host}`) y los Powerwall seguidores se leen por esa Wi-Fi: comprueba que Home Assistant llega a ella de forma fiable.\n\nLos totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan. Desaparece solo cuando aparecen.\n\nOculta este aviso durante 90 días, o deja de mostrarlo. Puedes volver a mostrarlo en **Configurar → Ajustes → Alertas**.",
+            "menu_options": {
+              "snooze": "Ocultar durante 90 días",
+              "never": "No volver a mostrar"
+            }
+          }
+        },
+        "abort": {
+          "entry_gone": "Se eliminó la entrada de la Powerwall."
+        }
+      }
     },
     "powerwall_follower_missing": {
       "title": "Falta un Powerwall 3 en las lecturas",
-      "description": "{count} Powerwall 3 de la configuración del gateway no aparecen en las lecturas. Los totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan.\n\nDesaparece solo cuando aparecen. Si continúa, descarga el diagnóstico y abre una incidencia."
+      "description": "{count} Powerwall 3 de la configuración del gateway no aparecen en las lecturas. Los totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan.\n\nDesaparece solo cuando aparecen. Si continúa, descarga el diagnóstico y abre una incidencia.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Falta un Powerwall 3 en las lecturas",
+            "description": "{count} Powerwall 3 de la configuración del gateway no aparecen en las lecturas. Los totales de potencia, energía y capacidad ya incluyen todos los Powerwall; solo faltan las baterías, temperaturas y ventiladores de las unidades que faltan.\n\nDesaparece solo cuando aparecen. Si continúa, descarga el diagnóstico y abre una incidencia.\n\nOculta este aviso durante 90 días, o deja de mostrarlo. Puedes volver a mostrarlo en **Configurar → Ajustes → Alertas**.",
+            "menu_options": {
+              "snooze": "Ocultar durante 90 días",
+              "never": "No volver a mostrar"
+            }
+          }
+        },
+        "abort": {
+          "entry_gone": "Se eliminó la entrada de la Powerwall."
+        }
+      }
     },
     "mqtt_unavailable": {
       "title": "La publicación MQTT no puede empezar",

@@ -22,6 +22,13 @@ CONF_SITE_ID = "site_id"
 CONF_RESTORE_EXPORT = "restore_export"
 CONF_STATUS_EVENTS = "status_alert_events"
 CONF_PROBLEM_MINUTES = "problem_minutes"
+# Stop the repair that a follower Powerwall 3 is missing from the readings.
+# Off by default: the repair is raised as before.
+CONF_HIDE_FOLLOWER_ISSUE = "hide_follower_issue"
+# "Hide for 90 days" on that repair. The timestamp is kept in the entry's
+# Store (FOLLOWER_HIDDEN_UNTIL), not in the options.
+FOLLOWER_HIDDEN_SNOOZE_DAYS = 90
+FOLLOWER_HIDDEN_UNTIL = "follower_hidden_until"
 CONF_TESLA_TARIFF = "tesla_tariff"
 # Diagnostics include the gateway's own configuration (redacted). Off by default.
 CONF_DIAGNOSTICS_GATEWAY = "diagnostics_gateway_config"
@@ -93,6 +100,7 @@ def valid_base_topic(topic: str) -> bool:
 # end a running battery dispatch). Any other change reloads it.
 LIVE_OPTIONS = frozenset({
     CONF_SCAN_INTERVAL, CONF_RESTORE_EXPORT, CONF_STATUS_EVENTS, CONF_PROBLEM_MINUTES,
+    CONF_HIDE_FOLLOWER_ISSUE,
     CONF_DISPATCH_FLOOR_RESERVE, CONF_DISPATCH_MAX_WATTS, CONF_DIAGNOSTICS_GATEWAY, CONF_CLOUD_READINGS,
     CONF_DISPATCH_STALE_MINUTES, CONF_DISPATCH_GRID_CHARGING, CONF_DISPATCH_FALLBACK, CONF_DISPATCH_CLOUD,
 })
